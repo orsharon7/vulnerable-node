@@ -1,53 +1,65 @@
 # Dependabot configuration for vulnerable-node demo
-# Uses multi-ecosystem-groups to consolidate PRs across directories & ecosystems
-# If the same vulnerable package exists in root + subdirectories, ONE PR fixes all
+# Strategy: One PR per individual package, grouped across all directories.
+# If lodash needs updating in / and /services/frontend → ONE PR covers both.
+# Packages unique to a single directory get their own individual PR.
 
 version: 2
 
-multi-ecosystem-groups:
-  # All Node.js dependencies across root + all subdirectories in one PR
-  all-node-deps:
-    schedule:
-      interval: "daily"
-    labels: ["dependencies", "npm"]
-    commit-message:
-      prefix: "deps"
-      include: "scope"
-
-  # All Python dependencies grouped together
-  all-python-deps:
-    schedule:
-      interval: "daily"
-    labels: ["dependencies", "python"]
-    commit-message:
-      prefix: "deps"
-      include: "scope"
-
-  # All Docker updates grouped together
-  all-docker:
-    schedule:
-      interval: "weekly"
-    labels: ["dependencies", "docker"]
-
 updates:
-  # All npm projects across the entire repo — auto-discovers every package.json
-  # Uses glob "/**" so new subdirectories are picked up automatically
+  # ── npm ────────────────────────────────────────────────────
   - package-ecosystem: "npm"
     directories:
       - "/**"
-    patterns: ["*"]
-    multi-ecosystem-group: "all-node-deps"
+    schedule:
+      interval: "daily"
+    labels:
+      - "dependencies"
+      - "npm"
+    commit-message:
+      prefix: "deps(npm)"
+      include: "scope"
+    # Per-package groups for dependencies shared across multiple directories.
+    # Each group → one PR that updates that package everywhere it appears.
+    # Packages NOT listed here only exist in one directory and already get
+    # their own isolated PR by default.
+    groups:
+      express:
+        patterns:
+          - "express"
+      lodash:
+        patterns:
+          - "lodash"
+      jsonwebtoken:
+        patterns:
+          - "jsonwebtoken"
+      helmet:
+        patterns:
+          - "helmet"
+      marked:
+        patterns:
+          - "marked"
 
-  # All Python requirements across the entire repo
+  # ── pip ────────────────────────────────────────────────────
   - package-ecosystem: "pip"
     directories:
       - "/**"
-    patterns: ["*"]
-    multi-ecosystem-group: "all-python-deps"
+    schedule:
+      interval: "daily"
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "deps(pip)"
+      include: "scope"
 
-  # All Dockerfiles across the entire repo
+  # ── docker ─────────────────────────────────────────────────
   - package-ecosystem: "docker"
     directories:
       - "/**"
-    patterns: ["*"]
-    multi-ecosystem-group: "all-docker"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "deps(docker)"
