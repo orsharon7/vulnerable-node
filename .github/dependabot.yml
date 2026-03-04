@@ -1,50 +1,82 @@
 # Dependabot configuration for vulnerable-node demo
-# Strategy: One PR per individual package, grouped across all directories.
-# If lodash needs updating in / and /services/frontend → ONE PR covers both.
-# Packages unique to a single directory get their own individual PR.
+# ─────────────────────────────────────────────────────────────
+# Showcases:
+#   1. Cross-directory grouping (group-by: dependency-name)
+#      → ONE PR per package across all directories where it appears
+#      e.g. lodash in / and /services/frontend → single PR
+#   2. Dependency-type grouping (development vs production)
+#   3. Semantic version filtering (update-types: minor, patch)
+#   4. Security-update grouping (applies-to: security-updates)
+#   5. Pattern-based grouping (patterns / exclude-patterns)
+#   6. Multi-ecosystem support (npm, pip, docker)
+# ─────────────────────────────────────────────────────────────
 
 version: 2
 
 updates:
   # ── npm ────────────────────────────────────────────────────
+  # Monitors all directories that contain a package.json:
+  #   / (root), /services/api, /services/frontend, /tools/scripts
   - package-ecosystem: "npm"
     directories:
-      - "/**"
+      - "/"
+      - "/services/api"
+      - "/services/frontend"
+      - "/tools/scripts"
     schedule:
       interval: "daily"
+    open-pull-requests-limit: 20
     labels:
       - "dependencies"
-      - "npm"
+      - "javascript"
     commit-message:
       prefix: "deps(npm)"
       include: "scope"
-    # Per-package groups for dependencies shared across multiple directories.
-    # Each group → one PR that updates that package everywhere it appears.
-    # Packages NOT listed here only exist in one directory and already get
-    # their own isolated PR by default.
+
     groups:
-      express:
-        patterns:
-          - "express"
-      lodash:
-        patterns:
-          - "lodash"
-      jsonwebtoken:
-        patterns:
-          - "jsonwebtoken"
-      helmet:
-        patterns:
-          - "helmet"
-      marked:
-        patterns:
-          - "marked"
+      # ① Cross-directory grouping — the key feature.
+      #    Uses "group-by: dependency-name" so that each unique package
+      #    that appears in multiple directories gets ONE PR updating
+      #    all of them at once.
+      #
+      #    Shared packages in this repo:
+      #      express       → /  +  /services/api
+      #      lodash        → /  +  /services/frontend
+      #      jsonwebtoken  → /  +  /services/api
+      #      helmet        → /  +  /services/api
+      #      marked        → /  +  /services/frontend
+      #
+      #    Packages unique to one directory still get individual PRs.
+      cross-directory-deps:
+        applies-to: version-updates
+        group-by: dependency-name
+
+      # ② Dev-dependency grouping — bundle all devDependency
+      #    minor/patch updates into a single PR so they don't
+      #    clutter the PR list. Major updates stay individual.
+      dev-minor-patch:
+        applies-to: version-updates
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+
+      # ③ Security-update grouping — group minor & patch security
+      #    fixes together for faster remediation. Major security
+      #    updates remain individual PRs for careful review.
+      security-patches:
+        applies-to: security-updates
+        update-types:
+          - "minor"
+          - "patch"
 
   # ── pip ────────────────────────────────────────────────────
+  # Pattern-based grouping: related Python packages in themed groups
   - package-ecosystem: "pip"
-    directories:
-      - "/**"
+    directory: "/tools/scripts"
     schedule:
       interval: "daily"
+    open-pull-requests-limit: 10
     labels:
       - "dependencies"
       - "python"
@@ -52,14 +84,33 @@ updates:
       prefix: "deps(pip)"
       include: "scope"
 
+    groups:
+      # ④ Pattern-based grouping — web frameworks together
+      python-web-frameworks:
+        applies-to: version-updates
+        patterns:
+          - "flask"
+          - "django"
+          - "jinja2"
+          - "requests"
+          - "urllib3"
+
+      # ⑤ Pattern-based grouping — security libs together
+      python-security:
+        applies-to: version-updates
+        patterns:
+          - "cryptography"
+          - "paramiko"
+          - "pyyaml"
+
   # ── docker ─────────────────────────────────────────────────
   - package-ecosystem: "docker"
     directories:
-      - "/**"
+      - "/"
+      - "/services/postgresql"
     schedule:
       interval: "weekly"
     labels:
       - "dependencies"
-      - "docker"
     commit-message:
       prefix: "deps(docker)"
